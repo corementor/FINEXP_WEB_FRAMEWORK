@@ -75,7 +75,7 @@ export class LoginComponent implements OnInit, OnDestroy {
           this.logger.info('Login successful', { email });
           // Add a small delay for UX feedback
           setTimeout(() => {
-            this.router.navigate(['/dashboard']);
+            this.router.navigate(['/dashboard/finance']);
           }, 300);
         },
         error: (err) => {

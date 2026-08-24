@@ -60,7 +60,7 @@ export class LoginFacadeService {
       map(() => ({
         success: true,
         message: 'Login successful',
-        redirectUrl: '/dashboard',
+        redirectUrl: '/dashboard/finance',
       })),
       catchError((error) => {
         this.logger.error('Login facade: login failed', error);

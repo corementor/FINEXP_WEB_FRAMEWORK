@@ -52,13 +52,68 @@ export const CHART_OF_ACCOUNTS: ChartOfAccount[] = [
 
 // ── Fiscal Periods ──────────────────────────────────────────────────────────
 export const FISCAL_PERIODS: FiscalPeriod[] = [
-  { id: 'fp-2025-11', name: 'November 2025',  startDate: '2025-11-01', endDate: '2025-11-30', closed: true  },
-  { id: 'fp-2025-12', name: 'December 2025',  startDate: '2025-12-01', endDate: '2025-12-31', closed: true  },
-  { id: 'fp-2026-01', name: 'January 2026',   startDate: '2026-01-01', endDate: '2026-01-31', closed: true  },
-  { id: 'fp-2026-02', name: 'February 2026',  startDate: '2026-02-01', endDate: '2026-02-28', closed: true  },
-  { id: 'fp-2026-03', name: 'March 2026',     startDate: '2026-03-01', endDate: '2026-03-31', closed: false },
-  { id: 'fp-2026-04', name: 'April 2026',     startDate: '2026-04-01', endDate: '2026-04-30', closed: false },
-  { id: 'fp-2026-05', name: 'May 2026',       startDate: '2026-05-01', endDate: '2026-05-31', closed: false },
+  {
+    id: 'fp-2025-11',
+    name: 'November 2025',
+    startDate: '2025-11-01',
+    endDate: '2025-11-30',
+    closed: true,
+  },
+  {
+    id: 'fp-2025-12',
+    name: 'December 2025',
+    startDate: '2025-12-01',
+    endDate: '2025-12-31',
+    closed: true,
+  },
+  {
+    id: 'fp-2026-01',
+    name: 'January 2026',
+    startDate: '2026-01-01',
+    endDate: '2026-01-31',
+    closed: true,
+  },
+  {
+    id: 'fp-2026-02',
+    name: 'February 2026',
+    startDate: '2026-02-01',
+    endDate: '2026-02-28',
+    closed: true,
+  },
+  {
+    id: 'fp-2026-03',
+    name: 'March 2026',
+    startDate: '2026-03-01',
+    endDate: '2026-03-31',
+    closed: true,
+  },
+  {
+    id: 'fp-2026-04',
+    name: 'April 2026',
+    startDate: '2026-04-01',
+    endDate: '2026-04-30',
+    closed: true,
+  },
+  {
+    id: 'fp-2026-05',
+    name: 'May 2026',
+    startDate: '2026-05-01',
+    endDate: '2026-05-31',
+    closed: true,
+  },
+  {
+    id: 'fp-2026-06',
+    name: 'June 2026',
+    startDate: '2026-06-01',
+    endDate: '2026-06-30',
+    closed: true,
+  },
+  {id: 'fp-2026-07', name: 'July 2026', startDate: '2026-07-01', endDate: '2026-07-31', closed: true},
+  {id: 'fp-2026-08', name: 'August 2026', startDate: '2026-08-01', endDate: '2026-08-31', closed: false},
+  {id: 'fp-2026-09', name: 'September 2026', startDate: '2026-09-01', endDate: '2026-09-30', closed: false},
+  {id: 'fp-2026-10', name: 'October 2026', startDate: '2026-10-01', endDate: '2026-10-31', closed: false},
+  {id: 'fp-2026-11', name: 'November 2026', startDate: '2026-11-01', endDate: '2026-11-30', closed: false},
+  {id:'fp-2026-12',name: 'December 2026', startDate: '2026-12-01', endDate: '2026-12-31', closed: false}
 ];
 
 // ── Mock Journal Entries ────────────────────────────────────────────────────
