@@ -4,7 +4,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Observable, of, throwError } from 'rxjs';
 import { catchError, delay, tap, map, finalize } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { AuthToken, Principal, UserRole, Permission } from '../models';
+import { ApiResponse, AuthToken, LoginResult, Principal, TotpEnrollment, UserRole, Permission } from '../models';
 import { LoggerService, ApiConfigService } from './';
 /**
  * Auth Service - Handles authentication
@@ -50,9 +50,11 @@ export class AuthService {
   }
 
   /**
-   * Login - Now integrated with backend RBAC
+   * Login - Now integrated with backend RBAC.
+   * When the backend asks for a second factor, no session is started: the result carries the MFA
+   * challenge and the caller completes the login with verifyMfa() or the enrollment methods.
    */
-  login(email: string, password: string): Observable<AuthToken> {
+  login(email: string, password: string): Observable<LoginResult> {
     this.logger.debug('Login attempt', { email });
 
     // Use real backend when not in mock mode
@@ -63,40 +65,21 @@ export class AuthService {
           password,
         })
         .pipe(
-          tap((response: any) => {
-            // Map response to AuthToken
-            const token: AuthToken = {
-              accessToken: response.access_token || response.accessToken,
-              refreshToken: response.refresh_token || response.refreshToken || '',
-              expiresIn: response.expires_in || 86400,
-              tokenType: response.token_type || 'Bearer',
-            };
-            const permissions = Array.isArray(response.permissions) ? response.permissions : [];
-            const backendRoles = Array.isArray(response.roles)
-              ? response.roles.map((r: any) => typeof r === 'string' ? r : r.roleCode)
-              : [UserRole.USER];
-
-            const currentUser: Principal = {
-              id: response.id || response.guid || response.username || email,
-              username: response.username || email.split('@')[0],
-              email: response.email || email,
-              roles: backendRoles as UserRole[],
-              permissions: permissions.map((p: any) => String(p)) as Permission[],
-              department: response.department || 'Unknown',
-              lastLogin: new Date().toISOString(),
-            };
-            this.authTokenSignal.set(token);
-            this.currentUserSignal.set(currentUser);
-            this.isAuthenticatedSignal.set(true);
-            this.startSessionManagement();
-            this.saveAuthState();
-            this.logger.info('Login successful', { email });
-            this.fetchCurrentUser();
-            return token;
+          map((response: any): LoginResult => {
+            if (response?.mfaRequired) {
+              // Never log the MFA token itself.
+              this.logger.info('Password accepted, second factor required', { email, step: response.mfaStep });
+              return {
+                kind: 'mfa',
+                challenge: { mfaStep: response.mfaStep, mfaToken: response.mfaToken, expiresIn: response.expiresIn },
+              };
+            }
+            this.completeLogin(response, email);
+            return { kind: 'authenticated' };
           }),
           catchError((error) => {
             this.logger.error('Login failed', error);
-            return throwError(() => new Error(error.error?.message || 'Login failed'));
+            return throwError(() => new Error(error?.message || error.error?.message || 'Login failed'));
           }),
         );
     }
@@ -130,7 +113,98 @@ export class AuthService {
         this.saveAuthState();
         this.logger.info('Login successful (mock)', { email });
       }),
+      map((): LoginResult => ({ kind: 'authenticated' })),
     );
+  }
+
+  /**
+   * Second login step: check a code from the authenticator app; on success the session starts.
+   */
+  verifyMfa(mfaToken: string, code: string): Observable<void> {
+    return this.http
+      .post<any>(`${this.config.mfaLoginEndpoint}/verify`, { mfaToken, code })
+      .pipe(
+        tap((response: any) => this.completeLogin(response, response.email)),
+        map(() => undefined),
+      );
+  }
+
+  /**
+   * Forced enrollment during login (MFA required but not set up yet): get the QR code.
+   */
+  startMfaEnrollment(mfaToken: string): Observable<TotpEnrollment> {
+    return this.http
+      .post<ApiResponse<TotpEnrollment>>(`${this.config.mfaLoginEndpoint}/enrollment`, { mfaToken })
+      .pipe(map((response) => response.result));
+  }
+
+  /**
+   * Forced enrollment during login: confirm with the first code, which also completes the login.
+   * Returns the first recovery codes, which the caller must show before moving on.
+   */
+  confirmMfaEnrollment(mfaToken: string, code: string): Observable<string[]> {
+    return this.http
+      .post<any>(`${this.config.mfaLoginEndpoint}/enrollment/confirm`, { mfaToken, code })
+      .pipe(
+        tap((response: any) => this.completeLogin(response, response.email)),
+        map((response: any) => (Array.isArray(response.recoveryCodes) ? response.recoveryCodes : [])),
+      );
+  }
+
+  /**
+   * Second login step with a recovery code instead of a code from the app; on success the session starts.
+   * Returns how many recovery codes are left.
+   */
+  verifyRecoveryCode(mfaToken: string, code: string): Observable<number> {
+    return this.http
+      .post<any>(`${this.config.mfaLoginEndpoint}/recovery`, { mfaToken, code })
+      .pipe(
+        tap((response: any) => this.completeLogin(response, response.email)),
+        map((response: any) => Number(response.recoveryCodesRemaining ?? 0)),
+      );
+  }
+
+  /**
+   * Replaces the session token after an MFA change ended every older session, including this one.
+   * Without this, the next request would get 401 and the user would be signed out.
+   */
+  applyTokenResponse(response: { access_token: string; email?: unknown }): void {
+    const email = typeof response.email === 'string' ? response.email : this.getCurrentUser()?.email ?? '';
+    this.completeLogin(response, email);
+  }
+
+  /**
+   * Starts the session from a backend token response. Only called once every required factor passed.
+   */
+  private completeLogin(response: any, email: string): void {
+    // Map response to AuthToken
+    const token: AuthToken = {
+      accessToken: response.access_token || response.accessToken,
+      refreshToken: response.refresh_token || response.refreshToken || '',
+      expiresIn: response.expires_in || 86400,
+      tokenType: response.token_type || 'Bearer',
+    };
+    const permissions = Array.isArray(response.permissions) ? response.permissions : [];
+    const backendRoles = Array.isArray(response.roles)
+      ? response.roles.map((r: any) => typeof r === 'string' ? r : r.roleCode)
+      : [UserRole.USER];
+
+    const currentUser: Principal = {
+      id: response.id || response.guid || response.username || email,
+      username: response.username || email.split('@')[0],
+      email: response.email || email,
+      roles: backendRoles as UserRole[],
+      permissions: permissions.map((p: any) => String(p)) as Permission[],
+      department: response.department || 'Unknown',
+      lastLogin: new Date().toISOString(),
+    };
+    this.authTokenSignal.set(token);
+    this.currentUserSignal.set(currentUser);
+    this.isAuthenticatedSignal.set(true);
+    this.startSessionManagement();
+    this.saveAuthState();
+    this.logger.info('Login successful', { email });
+    this.fetchCurrentUser();
   }
 
   /**
