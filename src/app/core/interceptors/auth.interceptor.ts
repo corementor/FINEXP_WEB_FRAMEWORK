@@ -24,9 +24,7 @@ export class AuthInterceptor implements HttpInterceptor {
   private readonly skipAuthEndpoints = [
     '/login',
     '/register',
-    '/refresh-token',
-    // The MFA token travels in the request body; no access token exists yet at this point.
-    '/auth/mfa/'
+    '/refresh-token'
   ];
 
   private get auth(): AuthService {

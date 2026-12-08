@@ -310,20 +310,6 @@ const DEFAULT_MENU_MODEL: MenuItem[] = [
       },
     ],
   },
-  { separator: true },
-  {
-    label: 'Account',
-    icon: 'pi pi-fw pi-user',
-    path: '/security',
-    items: [
-      {
-        // Every signed-in user manages their own second factor: no permission required.
-        label: 'Security',
-        icon: 'pi pi-fw pi-shield',
-        routerLink: ['/security'],
-      },
-    ],
-  },
 ];
 
 @Component({

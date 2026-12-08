@@ -5,4 +5,3 @@ export * from './error.models';
 // Re-export management models with explicit alias to avoid conflicts
 export * as ManagementModels from './management.models';
 export * from './journal.models';
-export * from './mfa.models';

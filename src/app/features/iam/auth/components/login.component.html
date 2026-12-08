@@ -163,10 +163,10 @@
               <h2
                 class="mt-5 text-3xl sm:text-4xl font-black text-slate-900 dark:text-white leading-tight"
               >
-                {{ heading }}
+                Sign in to FINXP
               </h2>
               <p class="mt-3 text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
-                {{ subheading }}
+                Manage your finances securely and seamlessly.
               </p>
             </div>
 
@@ -185,7 +185,7 @@
               {{ error }}
             </div>
 
-            <form *ngIf="stage === 'credentials'" [formGroup]="loginForm" (ngSubmit)="onLogin()" class="space-y-6">
+            <form [formGroup]="loginForm" (ngSubmit)="onLogin()" class="space-y-6">
               <div class="space-y-2.5">
                 <label
                   for="email"
@@ -373,113 +373,7 @@
               </button>
             </form>
 
-            <!-- Second step: code from the authenticator app -->
-            <form *ngIf="stage === 'mfa-verify' && !useRecoveryCode" [formGroup]="mfaCodeForm" (ngSubmit)="onVerifyCode()" class="space-y-6">
-              <div class="space-y-2.5">
-                <label
-                  for="mfa-code"
-                  class="block text-sm font-semibold text-slate-800 dark:text-slate-100"
-                  >Authentication code</label
-                >
-                <input
-                  id="mfa-code"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  maxlength="7"
-                  placeholder="123 456"
-                  [formControl]="mfaCodeControl"
-                  class="w-full rounded-2xl border border-slate-300/60 bg-white/85 px-4 py-3.5 text-center font-mono text-lg tracking-[0.3em] text-slate-900 outline-none focus:ring-2 focus:ring-sky-300 dark:border-white/10 dark:bg-slate-900/30 dark:text-white"
-                />
-                <p class="text-xs text-slate-500 dark:text-slate-400">
-                  Open Google Authenticator and enter the code shown for FINXP. A new code appears every 30 seconds.
-                </p>
-              </div>
-              <button
-                type="submit"
-                [disabled]="isLoading || mfaCodeControl.invalid"
-                class="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-lg transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55"
-                style="background: linear-gradient(135deg, #438eb9 0%, #5bc0de 100%); box-shadow: 0 16px 40px rgba(67, 142, 185, 0.3)"
-              >
-                <i *ngIf="isLoading" class="pi pi-spin pi-spinner"></i>
-                {{ isLoading ? 'Verifying...' : 'Verify' }}
-              </button>
-            </form>
-
-            <!-- Second step: recovery code instead of a code from the app -->
-            <form *ngIf="stage === 'mfa-verify' && useRecoveryCode" [formGroup]="recoveryCodeForm" (ngSubmit)="onVerifyRecoveryCode()" class="space-y-6">
-              <div class="space-y-2.5">
-                <label
-                  for="recovery-code"
-                  class="block text-sm font-semibold text-slate-800 dark:text-slate-100"
-                  >Recovery code</label
-                >
-                <input
-                  id="recovery-code"
-                  type="text"
-                  autocomplete="off"
-                  autocapitalize="characters"
-                  spellcheck="false"
-                  maxlength="14"
-                  placeholder="XXXXX-XXXXX"
-                  [formControl]="recoveryCodeControl"
-                  class="w-full rounded-2xl border border-slate-300/60 bg-white/85 px-4 py-3.5 text-center font-mono text-lg uppercase tracking-[0.2em] text-slate-900 outline-none focus:ring-2 focus:ring-sky-300 dark:border-white/10 dark:bg-slate-900/30 dark:text-white"
-                />
-              </div>
-              <button
-                type="submit"
-                [disabled]="isLoading || recoveryCodeControl.invalid"
-                class="flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-lg transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55"
-                style="background: linear-gradient(135deg, #438eb9 0%, #5bc0de 100%); box-shadow: 0 16px 40px rgba(67, 142, 185, 0.3)"
-              >
-                <i *ngIf="isLoading" class="pi pi-spin pi-spinner"></i>
-                {{ isLoading ? 'Verifying...' : 'Sign in with recovery code' }}
-              </button>
-            </form>
-
-            <button
-              *ngIf="stage === 'mfa-verify'"
-              type="button"
-              (click)="toggleRecoveryCode()"
-              class="mt-4 w-full text-center text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              {{ useRecoveryCode ? 'Use a code from the authenticator app' : "Lost your phone? Use a recovery code" }}
-            </button>
-
-            <!-- After a forced enrollment: the first recovery codes, shown once -->
-            <app-recovery-codes-panel
-              *ngIf="stage === 'recovery-codes' && newRecoveryCodes"
-              [codes]="newRecoveryCodes"
-              [accountName]="emailControl.value"
-              continueLabel="Continue to FINXP"
-              (acknowledged)="onRecoveryCodesSaved()"
-            />
-
-            <!-- Second step: required authenticator setup -->
-            <div *ngIf="stage === 'mfa-enroll'">
-              <div *ngIf="!enrollment" class="flex justify-center py-8 text-slate-500">
-                <i class="pi pi-spin pi-spinner text-2xl"></i>
-              </div>
-              <app-totp-enrollment-panel
-                *ngIf="enrollment"
-                [enrollment]="enrollment"
-                [busy]="isLoading"
-                submitLabel="Activate and sign in"
-                (codeSubmitted)="onConfirmEnrollment($event)"
-              />
-            </div>
-
-            <button
-              *ngIf="stage === 'mfa-verify' || stage === 'mfa-enroll'"
-              type="button"
-              (click)="restartLogin()"
-              class="mt-6 w-full text-center text-sm font-semibold transition-colors duration-200 hover:text-slate-900 dark:hover:text-slate-200"
-              style="color: #438eb9"
-            >
-              Use a different account
-            </button>
-
-            <p *ngIf="stage === 'credentials'" class="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
+            <p class="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
               New here?
               <a
                 href="#"

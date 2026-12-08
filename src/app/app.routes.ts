@@ -114,15 +114,6 @@ export const routes: Routes = [
           ),
         data: { breadcrumb: ['Accounting', 'Trial Balance'], permissions: [Permission.PERM_VIEW_TRIAL_BALANCE] },
       },
-      // ── Account ─────────────────────────────────────────────────────────
-      {
-        path: 'security',
-        loadComponent: () =>
-          import('./features/iam/security/components/security-settings.component').then(
-            (m) => m.SecuritySettingsComponent,
-          ),
-        data: { breadcrumb: ['Account', 'Security'] },
-      },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
   },

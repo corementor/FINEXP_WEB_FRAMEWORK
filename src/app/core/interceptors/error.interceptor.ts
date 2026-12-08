@@ -58,9 +58,8 @@ export class ErrorInterceptor implements HttpInterceptor {
         }
       }),
       catchError((error) => {
-        // Handle 401 Unauthorized with token refresh. Not for /auth/ calls: a 401 there means a wrong password
-        // or an expired MFA step, which a token refresh cannot fix and the caller must show to the user.
-        if (error instanceof HttpErrorResponse && error.status === 401 && !req.url.includes('/auth/')) {
+        // Handle 401 Unauthorized with token refresh
+        if (error instanceof HttpErrorResponse && error.status === 401) {
           return this.handle401Error(req, next);
         }
         return this.handleError(error);
@@ -149,10 +148,6 @@ export class ErrorInterceptor implements HttpInterceptor {
     if (error.error?.message) {
       return error.error.message;
     }
-    // Backend Response<T> wrapper: { result, messages: [...], messageCodes: [...] }
-    if (Array.isArray(error.error?.messages) && error.error.messages.length > 0) {
-      return error.error.messages[0];
-    }
 
     // Fallback to status text
     switch (error.status) {
@@ -168,8 +163,6 @@ export class ErrorInterceptor implements HttpInterceptor {
         return 'Not found - resource does not exist';
       case 409:
         return 'Conflict - resource already exists';
-      case 429:
-        return 'Too many attempts - please wait and try again';
       case 500:
         return 'Server error - please try again later';
       case 503:
