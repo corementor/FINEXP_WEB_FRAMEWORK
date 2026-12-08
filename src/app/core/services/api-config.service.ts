@@ -45,6 +45,16 @@ export class ApiConfigService {
     return `${this.authUrl}/refresh`;
   }
 
+  /** Second login step (code verification, forced enrollment). Authenticated by an MFA token in the body. */
+  get mfaLoginEndpoint(): string {
+    return `${this.authUrl}/mfa`;
+  }
+
+  /** Authenticator app settings of the signed-in user. Authenticated by the access token. */
+  get totpEndpoint(): string {
+    return `${this.baseUrl}/mfa/totp`;
+  }
+
   // ── Accounting / Finance endpoints ──────────────────────────────────────────
 
   get journalEndpoint(): string {
