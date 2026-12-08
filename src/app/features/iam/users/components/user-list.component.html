@@ -25,8 +25,20 @@
       [columns]="userTableColumns"
       (itemEdited)="openEditUserModal($event)"
       (deleteItem)="deleteUser($event.id)"
+      [actionsTemplate]="userActions"
     />
   }
+
+  <ng-template #userActions let-user>
+    <button
+      type="button"
+      class="ml-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-900/30"
+      title="Reset two-factor authentication"
+      (click)="resetMfa(user)"
+    >
+      <i class="pi pi-shield"></i> Reset MFA
+    </button>
+  </ng-template>
 
   <!-- Empty State -->
   @if (!loading && users.length === 0) {
