@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { APP_UI_COMPONENTS } from '@app/shared/components/ui-base';
 import { UserManagementService, RoleManagementService } from '@app/core';
 import { ToastService } from '@app/shared/components/ui-base/toast.service';
+import { MfaAdminService } from '@app/features/iam/security/services/mfa-admin.service';
 import type {
   User,
   Role,
@@ -21,6 +22,7 @@ export class UserListComponent implements OnInit {
   private readonly userService = inject(UserManagementService);
   private readonly roleService = inject(RoleManagementService);
   private readonly toastService = inject(ToastService);
+  private readonly mfaAdminService = inject(MfaAdminService);
 
   users: User[] = [];
   availableRoles: Role[] = [];
@@ -153,6 +155,30 @@ export class UserListComponent implements OnInit {
         },
       });
     }
+  }
+
+  /**
+   * Reset a user's two-factor authentication after verifying their identity out of band.
+   * The reason (e.g. the support ticket) is recorded in the security log.
+   */
+  resetMfa(user: User): void {
+    const reason = prompt(
+      `Reset two-factor authentication for ${user.username}?\n\n` +
+        'Only do this after verifying their identity outside the app (e.g. a call to a known number).\n' +
+        'Their authenticator, recovery codes and sessions will be removed.\n\n' +
+        'Reason (e.g. ticket number):',
+    );
+    if (reason === null) {
+      return;
+    }
+    if (!reason.trim()) {
+      this.toastService.error('Reason required', 'Enter why the reset is needed, e.g. a ticket number.');
+      return;
+    }
+    this.mfaAdminService.resetMfa(user.id, reason.trim()).subscribe({
+      next: () => this.toastService.success('MFA reset', `${user.username} was signed out and can set up a new authenticator.`),
+      error: (err) => this.toastService.error('Reset failed', err?.message || 'Could not reset two-factor authentication'),
+    });
   }
 
   /**
