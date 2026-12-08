@@ -1,0 +1,217 @@
+<div class="space-y-6 p-6">
+  <!-- Signed in with a recovery code: the user may have lost their phone -->
+  <div
+    *ngIf="recoveryCodeUsed() !== null"
+    class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100"
+    role="status"
+  >
+    <p class="font-semibold"><i class="pi pi-exclamation-triangle mr-1"></i> You signed in with a recovery code</p>
+    <p class="mt-1">
+      That code can't be used again. You have {{ recoveryCodeUsed() }} left.
+      If you lost your phone, generate new codes once you have it back, or contact an administrator to reset your
+      authenticator. If you didn't use a code yourself, change your password now.
+    </p>
+  </div>
+
+  <div custom-card>
+    <h3 card-title class="flex items-center gap-2">
+      <i class="pi pi-shield text-primary-600 dark:text-primary-400"></i>
+      Two-factor authentication
+    </h3>
+
+    <div *ngIf="isLoading()" class="flex justify-center py-12">
+      <app-spinner size="large" text="Loading security settings..." />
+    </div>
+
+    <div *ngIf="!isLoading()" class="max-w-xl space-y-5">
+      <div
+        *ngIf="error()"
+        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900/50 dark:bg-red-950/35 dark:text-red-200"
+        role="alert"
+      >
+        {{ error() }}
+      </div>
+
+      <!-- New recovery codes: shown once, everything else waits until they are saved -->
+      <app-recovery-codes-panel
+        *ngIf="newRecoveryCodes() as codes; else settings"
+        [codes]="codes"
+        [accountName]="accountName"
+        continueLabel="Done"
+        (acknowledged)="onRecoveryCodesSaved()"
+      />
+
+      <ng-template #settings>
+        <!-- MFA on (hidden while a replacement authenticator is being set up) -->
+        <ng-container *ngIf="status()?.state === 'ACTIVE' && !enrollment()">
+          <div class="flex items-start gap-3">
+            <span class="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-200">
+              <i class="pi pi-check-circle"></i> On
+            </span>
+            <div class="text-sm text-surface-600 dark:text-surface-300">
+              <p>Sign-in requires a code from your authenticator app.</p>
+              <p *ngIf="status()?.confirmedAt" class="mt-1 text-xs text-surface-500">
+                Set up {{ status()?.confirmedAt | date: 'medium' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="space-y-3 border-t border-surface-200 pt-4 dark:border-surface-700">
+            <h4 class="text-sm font-semibold text-surface-900 dark:text-surface-0">Recovery codes</h4>
+            <p
+              class="text-sm"
+              [class.text-red-700]="(status()?.recoveryCodesRemaining ?? 0) <= lowRecoveryCodes"
+              [class.dark:text-red-300]="(status()?.recoveryCodesRemaining ?? 0) <= lowRecoveryCodes"
+              [class.text-surface-600]="(status()?.recoveryCodesRemaining ?? 0) > lowRecoveryCodes"
+            >
+              {{ status()?.recoveryCodesRemaining ?? 0 }} unused recovery code(s) left.
+              <span *ngIf="(status()?.recoveryCodesRemaining ?? 0) <= lowRecoveryCodes">
+                Generate a new set so you can still sign in if you lose your phone.
+              </span>
+            </p>
+
+            <app-button
+              *ngIf="!showRegenerate()"
+              label="Generate new recovery codes"
+              icon="pi pi-refresh"
+              variant="secondary"
+              (clicked)="toggleRegenerate()"
+            />
+
+            <form *ngIf="showRegenerate()" [formGroup]="regenerateForm" (ngSubmit)="regenerateRecoveryCodes()" class="space-y-3">
+              <label for="regenerate-code" class="block text-sm">
+                Enter a code from your authenticator app to confirm. Your current recovery codes will stop working.
+              </label>
+              <input
+                id="regenerate-code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="7"
+                placeholder="123 456"
+                [formControl]="regenerateCodeControl"
+                class="w-full max-w-xs rounded-xl border border-surface-300 bg-surface-0 px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-surface-900 outline-none focus:ring-2 focus:ring-primary-500 dark:border-surface-600 dark:bg-surface-800 dark:text-surface-0"
+              />
+              <div class="flex gap-2">
+                <button
+                  type="submit"
+                  [disabled]="isBusy() || regenerateCodeControl.invalid"
+                  class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55"
+                  style="background: linear-gradient(135deg, #438eb9 0%, #5bc0de 100%)"
+                >
+                  <i *ngIf="isBusy()" class="pi pi-spin pi-spinner"></i> Generate
+                </button>
+                <app-button label="Cancel" variant="ghost" (clicked)="toggleRegenerate()" />
+              </div>
+            </form>
+          </div>
+
+          <!-- Replace the authenticator / turn MFA off -->
+          <div class="space-y-3 border-t border-surface-200 pt-4 dark:border-surface-700">
+            <h4 class="text-sm font-semibold text-surface-900 dark:text-surface-0">Authenticator</h4>
+            <div *ngIf="!showReplace() && !showDisable()" class="flex flex-wrap gap-2">
+              <app-button label="Replace authenticator" icon="pi pi-mobile" variant="secondary" (clicked)="toggleReplace()" />
+              <app-button label="Turn off two-factor authentication" icon="pi pi-power-off" variant="danger" [outlined]="true" (clicked)="toggleDisable()" />
+            </div>
+
+            <form *ngIf="showReplace()" [formGroup]="replaceForm" (ngSubmit)="startReplacement()" class="space-y-3">
+              <label for="replace-code" class="block text-sm">
+                New phone? Enter a code from your current app. Lost your phone? Enter one of your recovery codes.
+                Your current authenticator keeps working until the new one is confirmed.
+              </label>
+              <input
+                id="replace-code"
+                type="text"
+                autocomplete="one-time-code"
+                spellcheck="false"
+                maxlength="14"
+                placeholder="123 456 or XXXXX-XXXXX"
+                [formControl]="replaceCodeControl"
+                class="w-full max-w-xs rounded-xl border border-surface-300 bg-surface-0 px-4 py-2.5 text-center font-mono tracking-wider text-surface-900 outline-none focus:ring-2 focus:ring-primary-500 dark:border-surface-600 dark:bg-surface-800 dark:text-surface-0"
+              />
+              <div class="flex gap-2">
+                <button
+                  type="submit"
+                  [disabled]="isBusy() || replaceCodeControl.invalid"
+                  class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55"
+                  style="background: linear-gradient(135deg, #438eb9 0%, #5bc0de 100%)"
+                >
+                  <i *ngIf="isBusy()" class="pi pi-spin pi-spinner"></i> Continue
+                </button>
+                <app-button label="Cancel" variant="ghost" (clicked)="toggleReplace()" />
+              </div>
+            </form>
+
+            <form *ngIf="showDisable()" [formGroup]="disableForm" (ngSubmit)="disableMfa()" class="space-y-3">
+              <p class="text-sm text-red-700 dark:text-red-300">
+                Your account will be protected by your password only, and all your other sessions will be signed out.
+                Your recovery codes will stop working.
+              </p>
+              <label for="disable-password" class="block text-sm">Password</label>
+              <input
+                id="disable-password"
+                type="password"
+                autocomplete="current-password"
+                formControlName="password"
+                class="w-full max-w-xs rounded-xl border border-surface-300 bg-surface-0 px-4 py-2.5 text-surface-900 outline-none focus:ring-2 focus:ring-primary-500 dark:border-surface-600 dark:bg-surface-800 dark:text-surface-0"
+              />
+              <label for="disable-code" class="block text-sm">Code from your app, or a recovery code</label>
+              <input
+                id="disable-code"
+                type="text"
+                autocomplete="one-time-code"
+                spellcheck="false"
+                maxlength="14"
+                formControlName="code"
+                class="w-full max-w-xs rounded-xl border border-surface-300 bg-surface-0 px-4 py-2.5 text-center font-mono tracking-wider text-surface-900 outline-none focus:ring-2 focus:ring-primary-500 dark:border-surface-600 dark:bg-surface-800 dark:text-surface-0"
+              />
+              <div class="flex gap-2">
+                <button
+                  type="submit"
+                  [disabled]="isBusy() || disableForm.invalid"
+                  class="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <i *ngIf="isBusy()" class="pi pi-spin pi-spinner"></i> Turn off
+                </button>
+                <app-button label="Cancel" variant="ghost" (clicked)="toggleDisable()" />
+              </div>
+            </form>
+          </div>
+        </ng-container>
+
+        <!-- MFA off, not setting up -->
+        <div *ngIf="status()?.state !== 'ACTIVE' && !enrollment()" class="space-y-4">
+          <div class="flex items-start gap-3">
+            <span class="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-surface-100 px-3 py-1 text-xs font-semibold text-surface-700 dark:bg-surface-800 dark:text-surface-200">
+              <i class="pi pi-circle"></i> Off
+            </span>
+            <p class="text-sm text-surface-600 dark:text-surface-300">
+              Protect your account with a second step at sign-in: a 6-digit code from an app such as
+              Google Authenticator. Even with your password, nobody can sign in without your phone.
+            </p>
+          </div>
+          <app-button
+            label="Set up authenticator app"
+            icon="pi pi-mobile"
+            [loading]="isBusy()"
+            (clicked)="startSetup()"
+          />
+        </div>
+
+        <!-- Setting up -->
+        <div *ngIf="enrollment() as current" class="space-y-4">
+          <p *ngIf="status()?.state === 'ACTIVE'" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+            Set up your new authenticator. The current one keeps working until you confirm.
+          </p>
+          <app-totp-enrollment-panel
+            [enrollment]="current"
+            [busy]="isBusy()"
+            [submitLabel]="status()?.state === 'ACTIVE' ? 'Switch to the new authenticator' : 'Turn on two-factor authentication'"
+            (codeSubmitted)="onCodeSubmitted($event)"
+          />
+          <app-button label="Cancel" variant="ghost" (clicked)="cancelSetup()" />
+        </div>
+      </ng-template>
+    </div>
+  </div>
+</div>
