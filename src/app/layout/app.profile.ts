@@ -13,6 +13,10 @@ import { AuthService } from '../core/services/auth.service';
       <i class="pi pi-cog"></i>
       <span>Settings</span>
     </button>
+    <button pRipple [class]="buttonClass" (click)="router.navigate(['/security'])">
+      <i class="pi pi-shield"></i>
+      <span>Security</span>
+    </button>
     <button pRipple [class]="buttonClass">
       <i class="pi pi-file"></i>
       <span>Terms of Usage</span>
@@ -33,7 +37,7 @@ import { AuthService } from '../core/services/auth.service';
 })
 export class AppProfile {
   private authService = inject(AuthService);
-  private router = inject(Router);
+  protected router = inject(Router);
 
   styleClass = input<string>('');
 
